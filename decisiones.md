@@ -42,3 +42,15 @@ Estas dos últimas son decisiones de criterio. Se propusieron en el grupo el 12/
 - **Nombres de las zonas (supuesto, sin confirmar con los docentes).** Se dejan `/lnd`, `/raw`, `/rfn` y `/anl`. Son las cuatro zonas que pide la letra y que se nombraron en clase el 20/10: landing, raw de respaldo, refined y analítica. Así quedó en el informe.
 - **Dónde va el modelo (supuesto, sin confirmar con los docentes).** Queda en `/rfn/vuelos_brasil/v1/modelo/`, una carpeta propia dentro de la zona refinada, como "nueva ubicación". En clase se dijo que las tablas de Hive del modelo apuntan a refined y las del dashboard a la zona analítica. Así quedó en el informe.
 - **Rutas que no tocan Brasil.** Se filtran en P2 y en los indicadores del dashboard. P1 no las filtra, pero no cambian su resultado: las empresas que encabezan el ranking no tienen ningún vuelo medido de ese tipo (control en el notebook 2). Se podrían sacar en el notebook 1, como regla del modelo.
+
+## 5. Parte 2: arquitectura en AWS (02 al 04/12)
+
+El diagrama de AWS contradecía el texto del informe en tres puntos. Se corrigió el diagrama y se revisó todo contra la documentación oficial de AWS. Lo que quedó decidido:
+
+- **EventBridge Scheduler inicia Step Functions.** No pasa por Lambda. Se usa Scheduler y no una regla programada porque es lo que AWS recomienda para tareas con horario. "Cada seis meses" se escribe con una expresión `cron()`, porque `rate()` no admite meses.
+- **Un crawler registra las tablas del modelo.** Los Glue jobs solo leen `landing/` y escriben `refinado/`. Es la forma estándar y es lo que ya decía el texto.
+- **Step Functions espera a que cada paso termine.** Lambda, los Glue jobs y Athena tienen espera nativa. El crawler no: se consulta su estado hasta que termina. Va en el texto y no se dibuja.
+- **Las respuestas se guardan por carga.** Athena las escribe con CTAS en `analitica/<pregunta>/ingesta=AAAAMMDD/`. CTAS exige que la carpeta de destino esté vacía, así que con una carpeta fija la segunda carga semestral fallaría.
+- **Un solo bucket.** `s3://datalake-dnt/`, con una carpeta por zona. El diagrama y el texto usan el singular.
+- **Athena lee y escribe en `analitica/`.** Crea las tablas de respuestas y también las lee cuando QuickSight consulta.
+- **Se mantiene el nombre QuickSight**, que es como se vio en clase.
